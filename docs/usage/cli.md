@@ -40,7 +40,7 @@ The following environment variables can be used in place of command-line flags:
 | `EDITION_IDS`   |               | Comma-separated list of MaxMind GeoIP2 Edition IDs to download                                                   |
 | `LICENSE_KEY`   |               | [MaxMind license key](prerequisites.md#license-key) used to download databases                                   |
 | `DOWNLOAD_PATH` | _working dir_ | Directory where databases will be stored                                                                         |
-| `SCHEDULE`      |               | [CRON expression](https://godoc.org/github.com/robfig/cron#hdr-CRON_Expression_Format) to schedule geoip-updater |
+| `SCHEDULE`      |               | [CRON expression](https://pkg.go.dev/github.com/crazy-max/cron/v3#hdr-Schedule_expressions) to schedule updates  |
 | `LOG_LEVEL`     | `info`        | Log level                                                                                                        |
 | `LOG_JSON`      | `false`       | Enable JSON log output                                                                                           |
 | `LOG_CALLER`    | `false`       | Add `file:line` information for the caller                                                                       |
