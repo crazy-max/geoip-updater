@@ -1,35 +1,6 @@
-# github.com/STARRY-S/zip v0.2.3
-## explicit; go 1.23
-github.com/STARRY-S/zip
 # github.com/alecthomas/kong v1.15.0
 ## explicit; go 1.20
 github.com/alecthomas/kong
-# github.com/andybalholm/brotli v1.2.0
-## explicit; go 1.22
-github.com/andybalholm/brotli
-github.com/andybalholm/brotli/matchfinder
-# github.com/bodgit/plumbing v1.3.0
-## explicit; go 1.13
-github.com/bodgit/plumbing
-# github.com/bodgit/sevenzip v1.6.1
-## explicit; go 1.21
-github.com/bodgit/sevenzip
-github.com/bodgit/sevenzip/internal/aes7z
-github.com/bodgit/sevenzip/internal/bcj2
-github.com/bodgit/sevenzip/internal/bra
-github.com/bodgit/sevenzip/internal/brotli
-github.com/bodgit/sevenzip/internal/bzip2
-github.com/bodgit/sevenzip/internal/deflate
-github.com/bodgit/sevenzip/internal/delta
-github.com/bodgit/sevenzip/internal/lz4
-github.com/bodgit/sevenzip/internal/lzma
-github.com/bodgit/sevenzip/internal/lzma2
-github.com/bodgit/sevenzip/internal/pool
-github.com/bodgit/sevenzip/internal/util
-github.com/bodgit/sevenzip/internal/zstd
-# github.com/bodgit/windows v1.0.1
-## explicit; go 1.13
-github.com/bodgit/windows
 # github.com/crazy-max/cron/v3 v3.2.0
 ## explicit; go 1.26.0
 github.com/crazy-max/cron/v3
@@ -47,65 +18,14 @@ github.com/dromara/carbon/v2/calendar/hebrew
 github.com/dromara/carbon/v2/calendar/julian
 github.com/dromara/carbon/v2/calendar/lunar
 github.com/dromara/carbon/v2/calendar/persian
-# github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707
-## explicit; go 1.9
-github.com/dsnet/compress
-github.com/dsnet/compress/bzip2
-github.com/dsnet/compress/bzip2/internal/sais
-github.com/dsnet/compress/internal
-github.com/dsnet/compress/internal/errors
-github.com/dsnet/compress/internal/prefix
-# github.com/hashicorp/golang-lru/v2 v2.0.7
-## explicit; go 1.18
-github.com/hashicorp/golang-lru/v2
-github.com/hashicorp/golang-lru/v2/internal
-github.com/hashicorp/golang-lru/v2/simplelru
-# github.com/klauspost/compress v1.18.0
-## explicit; go 1.22
-github.com/klauspost/compress
-github.com/klauspost/compress/flate
-github.com/klauspost/compress/fse
-github.com/klauspost/compress/gzip
-github.com/klauspost/compress/huff0
-github.com/klauspost/compress/internal/cpuinfo
-github.com/klauspost/compress/internal/godebug
-github.com/klauspost/compress/internal/le
-github.com/klauspost/compress/internal/race
-github.com/klauspost/compress/internal/snapref
-github.com/klauspost/compress/s2
-github.com/klauspost/compress/zip
-github.com/klauspost/compress/zlib
-github.com/klauspost/compress/zstd
-github.com/klauspost/compress/zstd/internal/xxhash
-# github.com/klauspost/pgzip v1.2.6
+# github.com/kr/pretty v0.1.0
 ## explicit
-github.com/klauspost/pgzip
 # github.com/mattn/go-colorable v0.1.14
 ## explicit; go 1.18
 github.com/mattn/go-colorable
 # github.com/mattn/go-isatty v0.0.20
 ## explicit; go 1.15
 github.com/mattn/go-isatty
-# github.com/mholt/archives v0.1.5
-## explicit; go 1.24.0
-github.com/mholt/archives
-# github.com/mikelolasagasti/xz v1.0.1
-## explicit; go 1.15
-github.com/mikelolasagasti/xz
-# github.com/minio/minlz v1.0.1
-## explicit; go 1.21
-github.com/minio/minlz
-github.com/minio/minlz/internal/race
-# github.com/nwaples/rardecode/v2 v2.2.0
-## explicit; go 1.21
-github.com/nwaples/rardecode/v2
-# github.com/pierrec/lz4/v4 v4.1.22
-## explicit; go 1.14
-github.com/pierrec/lz4/v4
-github.com/pierrec/lz4/v4/internal/lz4block
-github.com/pierrec/lz4/v4/internal/lz4errors
-github.com/pierrec/lz4/v4/internal/lz4stream
-github.com/pierrec/lz4/v4/internal/xxh32
 # github.com/pkg/errors v0.9.1
 ## explicit
 github.com/pkg/errors
@@ -118,42 +38,17 @@ github.com/rs/zerolog
 github.com/rs/zerolog/internal/cbor
 github.com/rs/zerolog/internal/json
 github.com/rs/zerolog/log
-# github.com/sorairolake/lzip-go v0.3.8
-## explicit; go 1.22
-github.com/sorairolake/lzip-go
-# github.com/spf13/afero v1.15.0
-## explicit; go 1.23.0
-github.com/spf13/afero
-github.com/spf13/afero/internal/common
-github.com/spf13/afero/mem
 # github.com/stretchr/testify v1.11.1
 ## explicit; go 1.17
 github.com/stretchr/testify/assert
 github.com/stretchr/testify/assert/yaml
 github.com/stretchr/testify/require
-# github.com/ulikunitz/xz v0.5.15
-## explicit; go 1.12
-github.com/ulikunitz/xz
-github.com/ulikunitz/xz/internal/hash
-github.com/ulikunitz/xz/internal/xlog
-github.com/ulikunitz/xz/lzma
-# go4.org v0.0.0-20230225012048-214862532bf5
-## explicit; go 1.13
-go4.org/readerutil
 # golang.org/x/sys v0.43.0
 ## explicit; go 1.25.0
 golang.org/x/sys/unix
 golang.org/x/sys/windows
-# golang.org/x/text v0.29.0
-## explicit; go 1.24.0
-golang.org/x/text/encoding
-golang.org/x/text/encoding/internal
-golang.org/x/text/encoding/internal/identifier
-golang.org/x/text/encoding/unicode
-golang.org/x/text/internal/utf8internal
-golang.org/x/text/runes
-golang.org/x/text/transform
-golang.org/x/text/unicode/norm
+# gopkg.in/check.v1 v1.0.0-20180628173108-788fd7840127
+## explicit
 # gopkg.in/yaml.v3 v3.0.1
 ## explicit
 gopkg.in/yaml.v3

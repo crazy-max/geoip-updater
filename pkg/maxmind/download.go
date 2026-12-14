@@ -1,11 +1,13 @@
 package maxmind
 
 import (
+	"archive/tar"
+	"archive/zip"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/docker/go-units"
-	"github.com/mholt/archives"
 	"github.com/pkg/errors"
 )
 
@@ -197,37 +198,11 @@ func (d *Downloader) downloadArchive(expHash string, archive string) error {
 func (d *Downloader) extractArchive(archive string) ([]os.FileInfo, error) {
 	var dbs []os.FileInfo
 
-	fsys, err := archives.FileSystem(d.ctx, archive, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	err = fs.WalkDir(fsys, ".", func(path string, de fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	extract := func(fi os.FileInfo, f io.Reader) error {
+		if !filepath.IsLocal(fi.Name()) || filepath.Base(fi.Name()) != fi.Name() {
+			return errors.Errorf("Invalid database filename: %q", fi.Name())
 		}
-		if de.IsDir() {
-			return nil
-		}
-
-		f, err := fsys.Open(path)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-
-		switch filepath.Ext(de.Name()) {
-		case ".csv", ".mmdb":
-		default:
-			return nil
-		}
-
 		expHash, reader, err := checksumFromReader(f)
-		if err != nil {
-			return err
-		}
-
-		fi, err := de.Info()
 		if err != nil {
 			return err
 		}
@@ -269,7 +244,70 @@ func (d *Downloader) extractArchive(archive string) ([]os.FileInfo, error) {
 
 		dbs = append(dbs, fi)
 		return nil
-	})
+	}
 
-	return dbs, err
+	switch d.eid.Suffix() {
+	case SfxZip:
+		zr, err := zip.OpenReader(archive)
+		if err != nil {
+			return nil, err
+		}
+		defer zr.Close()
+		for _, entry := range zr.File {
+			if err := d.ctx.Err(); err != nil {
+				return dbs, err
+			}
+			fi := entry.FileInfo()
+			if !fi.Mode().IsRegular() || !isDatabase(fi.Name()) {
+				continue
+			}
+			r, err := entry.Open()
+			if err != nil {
+				return dbs, err
+			}
+			err = extract(fi, r)
+			r.Close()
+			if err != nil {
+				return dbs, err
+			}
+		}
+	case SfxTarGz:
+		f, err := os.Open(archive)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			return nil, err
+		}
+		defer gz.Close()
+		tr := tar.NewReader(gz)
+		for {
+			if err := d.ctx.Err(); err != nil {
+				return dbs, err
+			}
+			h, err := tr.Next()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return dbs, err
+			}
+			fi := h.FileInfo()
+			if h.Typeflag == tar.TypeReg && isDatabase(fi.Name()) {
+				if err := extract(fi, tr); err != nil {
+					return dbs, err
+				}
+			}
+		}
+	default:
+		return nil, errors.Errorf("Unsupported archive suffix: %q", d.eid.Suffix())
+	}
+	return dbs, nil
+}
+
+func isDatabase(name string) bool {
+	ext := filepath.Ext(name)
+	return ext == ".csv" || ext == ".mmdb"
 }

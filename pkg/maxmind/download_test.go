@@ -1,8 +1,10 @@
 package maxmind
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -27,7 +29,7 @@ func TestExtractArchiveUsesClientLogger(t *testing.T) {
 	t.Setenv("USERPROFILE", homeDir)
 
 	archivePath := filepath.Join(t.TempDir(), "archive.zip")
-	dbName := "GeoLite2-City.mmdb"
+	dbName := "GeoLite2-City.csv"
 	dbContent := []byte("existing database content")
 	require.NoError(t, writeZipArchive(archivePath, dbName, dbContent))
 
@@ -43,7 +45,7 @@ func TestExtractArchiveUsesClientLogger(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	downloader, err := client.NewDownloader(EIDGeoLite2City, dlDir)
+	downloader, err := client.NewDownloader(EIDGeoLite2CityCSV, dlDir)
 	require.NoError(t, err)
 
 	dbs, err := downloader.extractArchive(archivePath)
@@ -179,7 +181,7 @@ func TestDownloadArchiveChecksumMismatchLeavesNoArchive(t *testing.T) {
 func TestExtractArchiveSkipsNonDatabaseFilesAndPreservesModTime(t *testing.T) {
 	archivePath := filepath.Join(t.TempDir(), "archive.zip")
 	modTime := time.Date(2026, time.April, 20, 12, 34, 56, 0, time.UTC).Truncate(2 * time.Second)
-	dbName := "GeoLite2-City.mmdb"
+	dbName := "GeoLite2-City.csv"
 	dbContent := []byte("db-content")
 
 	err := writeZipArchiveWithEntries(archivePath, []zipEntry{
@@ -190,7 +192,7 @@ func TestExtractArchiveSkipsNonDatabaseFilesAndPreservesModTime(t *testing.T) {
 
 	client := newTestClient(t, Config{LicenseKey: "0123456789"})
 	dlDir := t.TempDir()
-	downloader, err := client.NewDownloader(EIDGeoLite2City, dlDir)
+	downloader, err := client.NewDownloader(EIDGeoLite2CityCSV, dlDir)
 	require.NoError(t, err)
 
 	dbs, err := downloader.extractArchive(archivePath)
@@ -211,6 +213,39 @@ func TestExtractArchiveSkipsNonDatabaseFilesAndPreservesModTime(t *testing.T) {
 	content, err := os.ReadFile(filepath.Join(dlDir, dbName))
 	require.NoError(t, err)
 	assert.Equal(t, dbContent, content)
+}
+
+func TestExtractNestedTarGzDatabase(t *testing.T) {
+	client := newTestClient(t, Config{LicenseKey: "0123456789"})
+	d, err := client.NewDownloader(EIDGeoLite2City, t.TempDir())
+	require.NoError(t, err)
+	archive := filepath.Join(client.workDir, d.eid.Filename())
+	f, err := os.Create(archive)
+	require.NoError(t, err)
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	content := "database"
+	modTime := time.Unix(1700000000, 0)
+	require.NoError(t, tw.WriteHeader(&tar.Header{
+		Name: "release/City.mmdb", Mode: 0o644, Size: int64(len(content)), ModTime: modTime,
+	}))
+	_, err = io.WriteString(tw, content)
+	require.NoError(t, err)
+	require.NoError(t, tw.Close())
+	require.NoError(t, gz.Close())
+	require.NoError(t, f.Close())
+
+	dbs, err := d.extractArchive(archive)
+	require.NoError(t, err)
+	require.Len(t, dbs, 1)
+	assert.Equal(t, "City.mmdb", dbs[0].Name())
+	dbPath := filepath.Join(d.dlDir, "City.mmdb")
+	data, err := os.ReadFile(dbPath)
+	require.NoError(t, err)
+	assert.Equal(t, content, string(data))
+	info, err := os.Stat(dbPath)
+	require.NoError(t, err)
+	assert.True(t, modTime.Equal(info.ModTime()))
 }
 
 func TestDownloadReturnsEmptyWhenArchiveAndDatabaseAreCurrent(t *testing.T) {
