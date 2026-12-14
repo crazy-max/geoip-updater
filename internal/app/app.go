@@ -7,11 +7,11 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/crazy-max/cron/v3"
 	"github.com/crazy-max/geoip-updater/internal/config"
 	"github.com/crazy-max/geoip-updater/pkg/maxmind"
 	"github.com/docker/go-units"
 	"github.com/dromara/carbon/v2"
-	"github.com/robfig/cron/v3"
 	"github.com/rs/zerolog/log"
 )
 
