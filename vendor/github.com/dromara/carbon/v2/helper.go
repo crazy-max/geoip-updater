@@ -2,6 +2,7 @@ package carbon
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -149,7 +150,7 @@ func parseTimezone(timezone ...string) (loc *Location, err error) {
 	}
 
 	if loc, err = time.LoadLocation(tz); err != nil {
-		err = fmt.Errorf("%w: %w", ErrInvalidTimezone(tz), err)
+		err = fmt.Errorf("%v: %w", ErrInvalidTimezone(tz), err)
 		return
 	}
 
@@ -173,7 +174,7 @@ func parseDuration(duration string) (dur Duration, err error) {
 	}
 
 	if dur, err = time.ParseDuration(duration); err != nil {
-		err = fmt.Errorf("%w: %w", ErrInvalidDuration(duration), err)
+		err = fmt.Errorf("%v: %w", ErrInvalidDuration(duration), err)
 		return
 	}
 
@@ -191,4 +192,19 @@ func getAbsValue(value int64) int64 {
 	// For positive numbers: value ^ 0 - 0 = value
 	// For negative numbers: value ^ -1 - (-1) = ^value + 1 = -value
 	return (value ^ (value >> 63)) - (value >> 63)
+}
+
+// gets the item at index from a resource separated by "|", returns an empty string
+// unless the resource holds exactly count items.
+func getResourceItem(resource string, index, count int) string {
+	if index < 0 || index >= count || strings.Count(resource, "|") != count-1 {
+		return ""
+	}
+	for i := 0; i < index; i++ {
+		resource = resource[strings.IndexByte(resource, '|')+1:]
+	}
+	if i := strings.IndexByte(resource, '|'); i >= 0 {
+		return resource[:i]
+	}
+	return resource
 }
