@@ -2,7 +2,7 @@
 
 ARG GO_VERSION="1.26"
 # renovate: datasource=docker depName=alpine versioning=docker
-ARG ALPINE_VERSION="3.23"
+ARG ALPINE_VERSION="3.25"
 # renovate: datasource=docker depName=tonistiigi/xx versioning=docker
 ARG XX_VERSION="1.10.0"
 
