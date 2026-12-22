@@ -1,4 +1,4 @@
-# github.com/alecthomas/kong v1.15.0
+# github.com/alecthomas/kong v1.17.0
 ## explicit; go 1.20
 github.com/alecthomas/kong
 # github.com/crazy-max/cron/v3 v3.2.0
