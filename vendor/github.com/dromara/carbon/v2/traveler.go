@@ -1,6 +1,7 @@
 package carbon
 
 import (
+	"math"
 	"time"
 )
 
@@ -15,8 +16,11 @@ func Now(timezone ...string) *Carbon {
 	}
 	if IsTestNow() {
 		frozenNow.rw.RLock()
-		defer frozenNow.rw.RUnlock()
-		return frozenNow.testNow.Copy().SetLocation(loc)
+		testNow := frozenNow.testNow.Copy()
+		frozenNow.rw.RUnlock()
+		if testNow != nil {
+			return testNow.SetLocation(loc)
+		}
 	}
 	return CreateFromStdTime(time.Now().In(loc))
 }
@@ -44,15 +48,15 @@ func (c *Carbon) AddDuration(duration string) *Carbon {
 	if c.IsInvalid() {
 		return c
 	}
+	result := c.Copy()
 	var (
 		td  Duration
 		err error
 	)
 	if td, err = parseDuration(duration); err != nil {
-		c.Error = err
-		return c
+		result.Error = err
+		return result
 	}
-	result := c.Copy()
 	result.time = c.StdTime().Add(td)
 	return result
 }
@@ -62,15 +66,19 @@ func (c *Carbon) SubDuration(duration string) *Carbon {
 	if c.IsInvalid() {
 		return c
 	}
+	result := c.Copy()
 	var (
 		td  Duration
 		err error
 	)
 	if td, err = parseDuration(duration); err != nil {
-		c.Error = err
-		return c
+		result.Error = err
+		return result
 	}
-	result := c.Copy()
+	if td == math.MinInt64 {
+		result.time = c.StdTime().Add(math.MaxInt64).Add(time.Nanosecond)
+		return result
+	}
 	result.time = c.StdTime().Add(-td)
 	return result
 }
@@ -161,6 +169,10 @@ func (c *Carbon) AddYears(years int) *Carbon {
 		return c
 	}
 	result := c.Copy()
+	// Rebuilding a repeated wall time can select the other UTC offset.
+	if years == 0 {
+		return result
+	}
 	result.time = c.StdTime().AddDate(years, 0, 0)
 	return result
 }
@@ -171,10 +183,14 @@ func (c *Carbon) AddYearsNoOverflow(years int) *Carbon {
 		return c
 	}
 	result := c.Copy()
+	if years == 0 {
+		return result
+	}
 	nanosecond := result.Nanosecond()
 	year, month, day, hour, minute, second := result.DateTime()
-	// get the last day of this month after some years
-	lastYear, lastMonth, lastDay := time.Date(year+years, time.Month(month+1), 0, hour, minute, second, nanosecond, c.loc).Date()
+	// get the last day of this month after some years, on the calendar and not
+	// the clock, as the clock time may not exist on that day
+	lastYear, lastMonth, lastDay := time.Date(year+years, time.Month(month+1), 0, MinHour, MinMinute, MinSecond, MinNanosecond, time.UTC).Date()
 	if day > lastDay {
 		day = lastDay
 	}
@@ -261,6 +277,9 @@ func (c *Carbon) AddMonths(months int) *Carbon {
 		return c
 	}
 	result := c.Copy()
+	if months == 0 {
+		return result
+	}
 	result.time = c.StdTime().AddDate(0, months, 0)
 	return result
 }
@@ -271,10 +290,14 @@ func (c *Carbon) AddMonthsNoOverflow(months int) *Carbon {
 		return c
 	}
 	result := c.Copy()
+	if months == 0 {
+		return result
+	}
 	nanosecond := result.Nanosecond()
 	year, month, day, hour, minute, second := result.DateTime()
-	// get the last day of this month after some months
-	lastYear, lastMonth, lastDay := time.Date(year, time.Month(month+months+1), 0, hour, minute, second, nanosecond, c.loc).Date()
+	// get the last day of this month after some months, on the calendar and not
+	// the clock, as the clock time may not exist on that day
+	lastYear, lastMonth, lastDay := time.Date(year, time.Month(month+months+1), 0, MinHour, MinMinute, MinSecond, MinNanosecond, time.UTC).Date()
 	if day > lastDay {
 		day = lastDay
 	}
@@ -338,6 +361,9 @@ func (c *Carbon) AddDays(days int) *Carbon {
 		return c
 	}
 	result := c.Copy()
+	if days == 0 {
+		return result
+	}
 	result.time = c.StdTime().AddDate(0, 0, days)
 	return result
 }
@@ -357,13 +383,63 @@ func (c *Carbon) SubDay() *Carbon {
 	return c.SubDays(1)
 }
 
+// AddWeekdays adds some weekdays, skipping weekend days.
+func (c *Carbon) AddWeekdays(weekdays int) *Carbon {
+	if c.IsInvalid() {
+		return c
+	}
+	var isWeekendDay [DaysPerWeek]bool
+	weekendDayCount := 0
+	for _, weekendDay := range c.weekendDays {
+		if weekendDay < 0 || weekendDay >= DaysPerWeek || isWeekendDay[weekendDay] {
+			continue
+		}
+		isWeekendDay[weekendDay] = true
+		weekendDayCount++
+	}
+	// there is no weekday left to land on, so each weekday spans a whole week
+	if weekendDayCount == DaysPerWeek {
+		return c.AddWeeks(weekdays)
+	}
+	step, count := 1, weekdays
+	if weekdays < 0 {
+		step, count = -1, -weekdays
+	}
+	stdTime := c.StdTime()
+	// count the days to move over first, so that the shift is applied once and
+	// crossing a daylight saving transition cannot carry over to the next step
+	weekday, days := int(stdTime.Weekday()), 0
+	for i := 0; i < count; i++ {
+		weekday, days = (weekday+step+DaysPerWeek)%DaysPerWeek, days+step
+		for isWeekendDay[weekday] {
+			weekday, days = (weekday+step+DaysPerWeek)%DaysPerWeek, days+step
+		}
+	}
+	return c.AddDays(days)
+}
+
+// AddWeekday adds one weekday.
+func (c *Carbon) AddWeekday() *Carbon {
+	return c.AddWeekdays(1)
+}
+
+// SubWeekdays subtracts some weekdays, skipping weekend days.
+func (c *Carbon) SubWeekdays(weekdays int) *Carbon {
+	return c.AddWeekdays(-weekdays)
+}
+
+// SubWeekday subtracts one weekday.
+func (c *Carbon) SubWeekday() *Carbon {
+	return c.SubWeekdays(1)
+}
+
 // AddHours adds some hours.
 func (c *Carbon) AddHours(hours int) *Carbon {
 	if c.IsInvalid() {
 		return c
 	}
 	result := c.Copy()
-	result.time = c.StdTime().Add(Duration(hours) * time.Hour)
+	result.time = addUnits(c.StdTime(), hours, time.Hour)
 	return result
 }
 
@@ -388,7 +464,7 @@ func (c *Carbon) AddMinutes(minutes int) *Carbon {
 		return c
 	}
 	result := c.Copy()
-	result.time = c.StdTime().Add(Duration(minutes) * time.Minute)
+	result.time = addUnits(c.StdTime(), minutes, time.Minute)
 	return result
 }
 
@@ -413,7 +489,7 @@ func (c *Carbon) AddSeconds(seconds int) *Carbon {
 		return c
 	}
 	result := c.Copy()
-	result.time = c.StdTime().Add(Duration(seconds) * time.Second)
+	result.time = addUnits(c.StdTime(), seconds, time.Second)
 	return result
 }
 
@@ -438,7 +514,7 @@ func (c *Carbon) AddMilliseconds(milliseconds int) *Carbon {
 		return c
 	}
 	result := c.Copy()
-	result.time = c.StdTime().Add(Duration(milliseconds) * time.Millisecond)
+	result.time = addUnits(c.StdTime(), milliseconds, time.Millisecond)
 	return result
 }
 
@@ -463,7 +539,7 @@ func (c *Carbon) AddMicroseconds(microseconds int) *Carbon {
 		return c
 	}
 	result := c.Copy()
-	result.time = c.StdTime().Add(Duration(microseconds) * time.Microsecond)
+	result.time = addUnits(c.StdTime(), microseconds, time.Microsecond)
 	return result
 }
 
@@ -505,4 +581,21 @@ func (c *Carbon) SubNanoseconds(nanoseconds int) *Carbon {
 // SubNanosecond subtracts one nanosecond.
 func (c *Carbon) SubNanosecond() *Carbon {
 	return c.SubNanoseconds(1)
+}
+
+// addUnits adds count units, a unit being an hour or shorter. A Duration only
+// holds about 292 years, so a longer shift is applied to the unix time instead.
+func addUnits(t StdTime, count int, unit Duration) StdTime {
+	n, limit := int64(count), int64(maxDuration/unit)
+	if n >= -limit && n <= limit {
+		return t.Add(Duration(n) * unit)
+	}
+	var seconds, nanoseconds int64
+	if unit >= time.Second {
+		seconds = n * int64(unit/time.Second)
+	} else {
+		unitsPerSecond := int64(time.Second / unit)
+		seconds, nanoseconds = n/unitsPerSecond, n%unitsPerSecond*int64(unit)
+	}
+	return time.Unix(t.Unix()+seconds, int64(t.Nanosecond())+nanoseconds).In(t.Location())
 }

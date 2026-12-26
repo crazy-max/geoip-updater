@@ -2,6 +2,7 @@ package carbon
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -76,11 +77,11 @@ var defaultLayouts = []string{
 	"2006-01-02 15:04:05 PM MST", "2006-01-02 15:04:05.999999999 PM MST", "2006-1-2 15:4:5 PM MST", "2006-1-2 15:4:5.999999999 PM MST",
 	"1/2/2006", "1/2/2006 15", "1/2/2006 15:4", "1/2/2006 15:4:5", "1/2/2006 15:4:5.999999999",
 	"2006-1-2 15:4:5.999999999 -0700 MST", "2006-1-2 15:04:05 -0700 MST", "2006-1-2 15:04:05.999999999 -0700 MST",
-	"2006-01-02T15:04:05.999999999", "2006-1-2T3:4:5", "2006-1-2T3:4:5.999999999",
+	"2006-01-02T15:04:05.999999999", "2006-1-2T15:4:5", "2006-1-2T15:4:5.999999999",
 	"2006-01-02T15:04:05.999999999Z07", "2006-1-2T15:4:5Z07", "2006-1-2T15:4:5.999999999Z07",
 	"2006-01-02T15:04:05.999999999Z07:00", "2006-1-2T15:4:5Z07:00", "2006-1-2T15:4:5.999999999Z07:00",
 	"2006-01-02T15:04:05.999999999-07:00", "2006-1-2T15:4:5-07:00", "2006-1-2T15:4:5.999999999-07:00",
-	"2006-01-02T15:04:05.999999999-0700", "2006-1-2T3:4:5-0700", "2006-1-2T3:4:5.999999999-0700",
+	"2006-01-02T15:04:05.999999999-0700", "2006-1-2T15:4:5-0700", "2006-1-2T15:4:5.999999999-0700",
 	"20060102150405-07:00", "20060102150405.999999999-07:00",
 	"20060102150405Z07:00", "20060102150405.999999999Z07:00",
 }
@@ -149,7 +150,7 @@ func parseTimezone(timezone ...string) (loc *Location, err error) {
 	}
 
 	if loc, err = time.LoadLocation(tz); err != nil {
-		err = fmt.Errorf("%w: %w", ErrInvalidTimezone(tz), err)
+		err = fmt.Errorf("%v: %w", ErrInvalidTimezone(tz), err)
 		return
 	}
 
@@ -173,7 +174,7 @@ func parseDuration(duration string) (dur Duration, err error) {
 	}
 
 	if dur, err = time.ParseDuration(duration); err != nil {
-		err = fmt.Errorf("%w: %w", ErrInvalidDuration(duration), err)
+		err = fmt.Errorf("%v: %w", ErrInvalidDuration(duration), err)
 		return
 	}
 
@@ -191,4 +192,19 @@ func getAbsValue(value int64) int64 {
 	// For positive numbers: value ^ 0 - 0 = value
 	// For negative numbers: value ^ -1 - (-1) = ^value + 1 = -value
 	return (value ^ (value >> 63)) - (value >> 63)
+}
+
+// gets the item at index from a resource separated by "|", returns an empty string
+// unless the resource holds exactly count items.
+func getResourceItem(resource string, index, count int) string {
+	if index < 0 || index >= count || strings.Count(resource, "|") != count-1 {
+		return ""
+	}
+	for i := 0; i < index; i++ {
+		resource = resource[strings.IndexByte(resource, '|')+1:]
+	}
+	if i := strings.IndexByte(resource, '|'); i >= 0 {
+		return resource[:i]
+	}
+	return resource
 }

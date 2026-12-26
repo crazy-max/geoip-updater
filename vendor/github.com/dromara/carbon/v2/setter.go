@@ -1,6 +1,9 @@
 package carbon
 
-import "time"
+import (
+	"sync"
+	"time"
+)
 
 // SetLayout sets globally default layout.
 func SetLayout(layout string) *Carbon {
@@ -127,7 +130,7 @@ func (c *Carbon) SetLocale(locale string) *Carbon {
 	if c.IsInvalid() {
 		return c
 	}
-	c.lang = NewLanguage().SetLocale(locale)
+	c.lang = defaultLanguage(locale)
 	c.Error = c.lang.Error
 	return c
 }
@@ -163,10 +166,18 @@ func (c *Carbon) SetLanguage(lang *Language) *Carbon {
 		c.Error = ErrInvalidLanguage(lang)
 		return c
 	}
-	c.lang.dir = lang.dir
-	c.lang.locale = lang.locale
-	c.lang.resources = lang.resources
-	c.lang.Error = lang.Error
+	lang.rw.RLock()
+	resources := lang.resources
+	lang.rw.RUnlock()
+
+	c.lang = &Language{
+		dir:       lang.dir,
+		locale:    lang.locale,
+		resources: resources,
+		shared:    true,
+		Error:     lang.Error,
+		rw:        new(sync.RWMutex),
+	}
 	return c
 }
 
@@ -348,7 +359,7 @@ func (c *Carbon) SetMinute(minute int) *Carbon {
 		return c
 	}
 	year, month, day, hour, _, second := c.DateTime()
-	c.time = time.Date(year, time.Month(month), day, hour, minute, second, c.Nanosecond(), c.loc)
+	c.time = c.keepOccurrence(time.Date(year, time.Month(month), day, hour, minute, second, c.Nanosecond(), c.loc))
 	return c
 }
 
@@ -358,7 +369,7 @@ func (c *Carbon) SetSecond(second int) *Carbon {
 		return c
 	}
 	year, month, day, hour, minute, _ := c.DateTime()
-	c.time = time.Date(year, time.Month(month), day, hour, minute, second, c.Nanosecond(), c.loc)
+	c.time = c.keepOccurrence(time.Date(year, time.Month(month), day, hour, minute, second, c.Nanosecond(), c.loc))
 	return c
 }
 
@@ -368,7 +379,7 @@ func (c *Carbon) SetMillisecond(millisecond int) *Carbon {
 		return c
 	}
 	year, month, day, hour, minute, second := c.DateTime()
-	c.time = time.Date(year, time.Month(month), day, hour, minute, second, millisecond*1e6, c.loc)
+	c.time = c.keepOccurrence(time.Date(year, time.Month(month), day, hour, minute, second, millisecond*1e6, c.loc))
 	return c
 }
 
@@ -378,7 +389,7 @@ func (c *Carbon) SetMicrosecond(microsecond int) *Carbon {
 		return c
 	}
 	year, month, day, hour, minute, second := c.DateTime()
-	c.time = time.Date(year, time.Month(month), day, hour, minute, second, microsecond*1e3, c.loc)
+	c.time = c.keepOccurrence(time.Date(year, time.Month(month), day, hour, minute, second, microsecond*1e3, c.loc))
 	return c
 }
 
@@ -388,6 +399,24 @@ func (c *Carbon) SetNanosecond(nanosecond int) *Carbon {
 		return c
 	}
 	year, month, day, hour, minute, second := c.DateTime()
-	c.time = time.Date(year, time.Month(month), day, hour, minute, second, nanosecond, c.loc)
+	c.time = c.keepOccurrence(time.Date(year, time.Month(month), day, hour, minute, second, nanosecond, c.loc))
 	return c
+}
+
+// keepOccurrence returns t in the receiver's occurrence of a repeated hour.
+// Where clocks go back, a local time happens twice and time.Date picks the
+// first occurrence, so setting the minute, second or a fraction of a second
+// of a time in the second occurrence would move it back by the size of the
+// change. If t at the receiver's UTC offset shows the same local time, use it.
+func (c *Carbon) keepOccurrence(t time.Time) time.Time {
+	_, offset := c.StdTime().Zone()
+	_, tOffset := t.Zone()
+	if tOffset == offset {
+		return t
+	}
+	alternative := t.Add(time.Duration(tOffset-offset) * time.Second)
+	if _, alternativeOffset := alternative.Zone(); alternativeOffset == offset {
+		return alternative
+	}
+	return t
 }

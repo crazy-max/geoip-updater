@@ -4,8 +4,18 @@ import (
 	"bytes"
 	"fmt"
 	"strconv"
-	"strings"
 )
+
+// inTimezone returns a copy of c in the given timezone, so that the output
+// methods never change c itself. Without a timezone it returns c.
+func (c *Carbon) inTimezone(timezone ...string) *Carbon {
+	if len(timezone) == 0 || c.IsInvalid() {
+		return c
+	}
+	result := c.Copy()
+	result.loc, result.Error = parseTimezone(timezone...)
+	return result
+}
 
 // GoString implements "fmt.GoStringer" interface for Carbon struct.
 func (c *Carbon) GoString() string {
@@ -17,9 +27,7 @@ func (c *Carbon) GoString() string {
 
 // ToString outputs a string in "2006-01-02 15:04:05.999999999 -0700 MST" layout.
 func (c *Carbon) ToString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -28,9 +36,7 @@ func (c *Carbon) ToString(timezone ...string) string {
 
 // ToMonthString outputs a string in month layout like "January", i18n is supported.
 func (c *Carbon) ToMonthString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -43,20 +49,12 @@ func (c *Carbon) ToMonthString(timezone ...string) string {
 	lang.rw.RLock()
 	defer lang.rw.RUnlock()
 
-	if resources, ok := lang.resources["months"]; ok {
-		slice := strings.Split(resources, "|")
-		if len(slice) == MonthsPerYear {
-			return slice[c.Month()-1]
-		}
-	}
-	return ""
+	return getResourceItem(lang.resources["months"], c.Month()-1, MonthsPerYear)
 }
 
 // ToShortMonthString outputs a string in short month layout like "Jan", i18n is supported.
 func (c *Carbon) ToShortMonthString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -69,20 +67,12 @@ func (c *Carbon) ToShortMonthString(timezone ...string) string {
 	lang.rw.RLock()
 	defer lang.rw.RUnlock()
 
-	if resources, ok := lang.resources["short_months"]; ok {
-		slice := strings.Split(resources, "|")
-		if len(slice) == MonthsPerYear {
-			return slice[c.Month()-1]
-		}
-	}
-	return ""
+	return getResourceItem(lang.resources["short_months"], c.Month()-1, MonthsPerYear)
 }
 
 // ToWeekString outputs a string in week layout like "Sunday", i18n is supported.
 func (c *Carbon) ToWeekString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -95,20 +85,12 @@ func (c *Carbon) ToWeekString(timezone ...string) string {
 	lang.rw.RLock()
 	defer lang.rw.RUnlock()
 
-	if resources, ok := lang.resources["weeks"]; ok {
-		slice := strings.Split(resources, "|")
-		if len(slice) == DaysPerWeek {
-			return slice[c.DayOfWeek()%DaysPerWeek]
-		}
-	}
-	return ""
+	return getResourceItem(lang.resources["weeks"], int(c.StdTime().Weekday()), DaysPerWeek)
 }
 
 // ToShortWeekString outputs a string in short week layout like "Sun", i18n is supported.
 func (c *Carbon) ToShortWeekString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -121,20 +103,12 @@ func (c *Carbon) ToShortWeekString(timezone ...string) string {
 	lang.rw.RLock()
 	defer lang.rw.RUnlock()
 
-	if resources, ok := lang.resources["short_weeks"]; ok {
-		slice := strings.Split(resources, "|")
-		if len(slice) == DaysPerWeek {
-			return slice[c.DayOfWeek()%DaysPerWeek]
-		}
-	}
-	return ""
+	return getResourceItem(lang.resources["short_weeks"], int(c.StdTime().Weekday()), DaysPerWeek)
 }
 
 // ToDayDateTimeString outputs a string in "Mon, Jan 2, 2006 3:04 PM" layout.
 func (c *Carbon) ToDayDateTimeString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -143,9 +117,7 @@ func (c *Carbon) ToDayDateTimeString(timezone ...string) string {
 
 // ToDateTimeString outputs a string in "2006-01-02 15:04:05" layout.
 func (c *Carbon) ToDateTimeString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -154,9 +126,7 @@ func (c *Carbon) ToDateTimeString(timezone ...string) string {
 
 // ToDateTimeMilliString outputs a string in "2006-01-02 15:04:05.999" layout.
 func (c *Carbon) ToDateTimeMilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -165,9 +135,7 @@ func (c *Carbon) ToDateTimeMilliString(timezone ...string) string {
 
 // ToDateTimeMicroString outputs a string in "2006-01-02 15:04:05.999999" layout.
 func (c *Carbon) ToDateTimeMicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -176,9 +144,7 @@ func (c *Carbon) ToDateTimeMicroString(timezone ...string) string {
 
 // ToDateTimeNanoString outputs a string in "2006-01-02 15:04:05.999999999" layout.
 func (c *Carbon) ToDateTimeNanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -187,9 +153,7 @@ func (c *Carbon) ToDateTimeNanoString(timezone ...string) string {
 
 // ToShortDateTimeString outputs a string in "20060102150405" layout.
 func (c *Carbon) ToShortDateTimeString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -199,9 +163,7 @@ func (c *Carbon) ToShortDateTimeString(timezone ...string) string {
 // ToShortDateTimeMilliString outputs a string in "20060102150405.999" layout.
 // 输出 "20060102150405.999" 格式字符串
 func (c *Carbon) ToShortDateTimeMilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -210,9 +172,7 @@ func (c *Carbon) ToShortDateTimeMilliString(timezone ...string) string {
 
 // ToShortDateTimeMicroString outputs a string in "20060102150405.999999" layout.
 func (c *Carbon) ToShortDateTimeMicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -221,9 +181,7 @@ func (c *Carbon) ToShortDateTimeMicroString(timezone ...string) string {
 
 // ToShortDateTimeNanoString outputs a string in "20060102150405.999999999" layout.
 func (c *Carbon) ToShortDateTimeNanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -232,9 +190,7 @@ func (c *Carbon) ToShortDateTimeNanoString(timezone ...string) string {
 
 // ToDateString outputs a string in "2006-01-02" layout.
 func (c *Carbon) ToDateString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -243,9 +199,7 @@ func (c *Carbon) ToDateString(timezone ...string) string {
 
 // ToDateMilliString outputs a string in "2006-01-02.999" layout.
 func (c *Carbon) ToDateMilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -254,9 +208,7 @@ func (c *Carbon) ToDateMilliString(timezone ...string) string {
 
 // ToDateMicroString outputs a string in "2006-01-02.999999" layout.
 func (c *Carbon) ToDateMicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -265,9 +217,7 @@ func (c *Carbon) ToDateMicroString(timezone ...string) string {
 
 // ToDateNanoString outputs a string in "2006-01-02.999999999" layout.
 func (c *Carbon) ToDateNanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -276,9 +226,7 @@ func (c *Carbon) ToDateNanoString(timezone ...string) string {
 
 // ToShortDateString outputs a string in "20060102" layout.
 func (c *Carbon) ToShortDateString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -287,9 +235,7 @@ func (c *Carbon) ToShortDateString(timezone ...string) string {
 
 // ToShortDateMilliString outputs a string in "20060102.999" layout.
 func (c *Carbon) ToShortDateMilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -298,9 +244,7 @@ func (c *Carbon) ToShortDateMilliString(timezone ...string) string {
 
 // ToShortDateMicroString outputs a string in "20060102.999999" layout.
 func (c *Carbon) ToShortDateMicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -309,9 +253,7 @@ func (c *Carbon) ToShortDateMicroString(timezone ...string) string {
 
 // ToShortDateNanoString outputs a string in "20060102.999999999" layout.
 func (c *Carbon) ToShortDateNanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -320,9 +262,7 @@ func (c *Carbon) ToShortDateNanoString(timezone ...string) string {
 
 // ToTimeString outputs a string in "15:04:05" layout.
 func (c *Carbon) ToTimeString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -331,9 +271,7 @@ func (c *Carbon) ToTimeString(timezone ...string) string {
 
 // ToTimeMilliString outputs a string in "15:04:05.999" layout.
 func (c *Carbon) ToTimeMilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -342,9 +280,7 @@ func (c *Carbon) ToTimeMilliString(timezone ...string) string {
 
 // ToTimeMicroString outputs a string in "15:04:05.999999" layout.
 func (c *Carbon) ToTimeMicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -353,9 +289,7 @@ func (c *Carbon) ToTimeMicroString(timezone ...string) string {
 
 // ToTimeNanoString outputs a string in "15:04:05.999999999" layout.
 func (c *Carbon) ToTimeNanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -364,9 +298,7 @@ func (c *Carbon) ToTimeNanoString(timezone ...string) string {
 
 // ToShortTimeString outputs a string in "150405" layout.
 func (c *Carbon) ToShortTimeString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -375,9 +307,7 @@ func (c *Carbon) ToShortTimeString(timezone ...string) string {
 
 // ToShortTimeMilliString outputs a string in "150405.999" layout.
 func (c *Carbon) ToShortTimeMilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -386,9 +316,7 @@ func (c *Carbon) ToShortTimeMilliString(timezone ...string) string {
 
 // ToShortTimeMicroString outputs a string in "150405.999999" layout.
 func (c *Carbon) ToShortTimeMicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -397,9 +325,7 @@ func (c *Carbon) ToShortTimeMicroString(timezone ...string) string {
 
 // ToShortTimeNanoString outputs a string in "150405.999999999" layout.
 func (c *Carbon) ToShortTimeNanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -408,9 +334,7 @@ func (c *Carbon) ToShortTimeNanoString(timezone ...string) string {
 
 // ToAtomString outputs a string in "2006-01-02T15:04:05Z07:00" layout.
 func (c *Carbon) ToAtomString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -419,9 +343,7 @@ func (c *Carbon) ToAtomString(timezone ...string) string {
 
 // ToAnsicString outputs a string in "Mon Jan _2 15:04:05 2006" layout.
 func (c *Carbon) ToAnsicString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -430,9 +352,7 @@ func (c *Carbon) ToAnsicString(timezone ...string) string {
 
 // ToCookieString outputs a string in "Monday, 02-Jan-2006 15:04:05 MST" layout.
 func (c *Carbon) ToCookieString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -441,9 +361,7 @@ func (c *Carbon) ToCookieString(timezone ...string) string {
 
 // ToRssString outputs a string in "Mon, 02 Jan 2006 15:04:05 -0700" format.
 func (c *Carbon) ToRssString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -452,9 +370,7 @@ func (c *Carbon) ToRssString(timezone ...string) string {
 
 // ToW3cString outputs a string in "2006-01-02T15:04:05Z07:00" layout.
 func (c *Carbon) ToW3cString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -463,9 +379,7 @@ func (c *Carbon) ToW3cString(timezone ...string) string {
 
 // ToUnixDateString outputs a string in "Mon Jan _2 15:04:05 MST 2006" layout.
 func (c *Carbon) ToUnixDateString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -474,9 +388,7 @@ func (c *Carbon) ToUnixDateString(timezone ...string) string {
 
 // ToRubyDateString outputs a string in "Mon Jan 02 15:04:05 -0700 2006" layout.
 func (c *Carbon) ToRubyDateString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -485,9 +397,7 @@ func (c *Carbon) ToRubyDateString(timezone ...string) string {
 
 // ToKitchenString outputs a string in "3:04PM" layout.
 func (c *Carbon) ToKitchenString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -495,21 +405,18 @@ func (c *Carbon) ToKitchenString(timezone ...string) string {
 }
 
 // ToHttpString outputs a string in "Mon, 02 Jan 2006 15:04:05 GMT" layout.
+// The time is converted to GMT first, as the layout always ends in "GMT".
 func (c *Carbon) ToHttpString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
-	return c.StdTime().Format(HttpLayout)
+	return c.StdTime().UTC().Format(HttpLayout)
 }
 
 // ToIso8601String outputs a string in "2006-01-02T15:04:05-07:00" layout.
 func (c *Carbon) ToIso8601String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -518,9 +425,7 @@ func (c *Carbon) ToIso8601String(timezone ...string) string {
 
 // ToIso8601MilliString outputs a string in "2006-01-02T15:04:05.999-07:00" layout.
 func (c *Carbon) ToIso8601MilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -529,9 +434,7 @@ func (c *Carbon) ToIso8601MilliString(timezone ...string) string {
 
 // ToIso8601MicroString outputs a string in "2006-01-02T15:04:05.999999-07:00" layout.
 func (c *Carbon) ToIso8601MicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -540,9 +443,7 @@ func (c *Carbon) ToIso8601MicroString(timezone ...string) string {
 
 // ToIso8601NanoString outputs a string in "2006-01-02T15:04:05.999999999-07:00" layout.
 func (c *Carbon) ToIso8601NanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -550,54 +451,48 @@ func (c *Carbon) ToIso8601NanoString(timezone ...string) string {
 }
 
 // ToIso8601ZuluString outputs a string in "2006-01-02T15:04:05Z" layout.
+// The time is converted to UTC first, as "Z" means UTC.
 func (c *Carbon) ToIso8601ZuluString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
-	return c.StdTime().Format(ISO8601ZuluLayout)
+	return c.StdTime().UTC().Format(ISO8601ZuluLayout)
 }
 
 // ToIso8601ZuluMilliString outputs a string in "2006-01-02T15:04:05.999Z" layout.
+// The time is converted to UTC first, as "Z" means UTC.
 func (c *Carbon) ToIso8601ZuluMilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
-	return c.StdTime().Format(ISO8601ZuluMilliLayout)
+	return c.StdTime().UTC().Format(ISO8601ZuluMilliLayout)
 }
 
 // ToIso8601ZuluMicroString outputs a string in "2006-01-02T15:04:05.999999Z" layout.
+// The time is converted to UTC first, as "Z" means UTC.
 func (c *Carbon) ToIso8601ZuluMicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
-	return c.StdTime().Format(ISO8601ZuluMicroLayout)
+	return c.StdTime().UTC().Format(ISO8601ZuluMicroLayout)
 }
 
 // ToIso8601ZuluNanoString outputs a string in "2006-01-02T15:04:05.999999999Z" layout.
+// The time is converted to UTC first, as "Z" means UTC.
 func (c *Carbon) ToIso8601ZuluNanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
-	return c.StdTime().Format(ISO8601ZuluNanoLayout)
+	return c.StdTime().UTC().Format(ISO8601ZuluNanoLayout)
 }
 
 // ToRfc822String outputs a string in "02 Jan 06 15:04 MST" layout.
 func (c *Carbon) ToRfc822String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -606,9 +501,7 @@ func (c *Carbon) ToRfc822String(timezone ...string) string {
 
 // ToRfc822zString outputs a string in "02 Jan 06 15:04 -0700" layout.
 func (c *Carbon) ToRfc822zString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -617,9 +510,7 @@ func (c *Carbon) ToRfc822zString(timezone ...string) string {
 
 // ToRfc850String outputs a string in "Monday, 02-Jan-06 15:04:05 MST" layout.
 func (c *Carbon) ToRfc850String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -628,9 +519,7 @@ func (c *Carbon) ToRfc850String(timezone ...string) string {
 
 // ToRfc1036String outputs a string in "Mon, 02 Jan 06 15:04:05 -0700" layout.
 func (c *Carbon) ToRfc1036String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -639,9 +528,7 @@ func (c *Carbon) ToRfc1036String(timezone ...string) string {
 
 // ToRfc1123String outputs a string in "Mon, 02 Jan 2006 15:04:05 MST" layout.
 func (c *Carbon) ToRfc1123String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -650,9 +537,7 @@ func (c *Carbon) ToRfc1123String(timezone ...string) string {
 
 // ToRfc1123zString outputs a string in "Mon, 02 Jan 2006 15:04:05 -0700" layout.
 func (c *Carbon) ToRfc1123zString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -661,9 +546,7 @@ func (c *Carbon) ToRfc1123zString(timezone ...string) string {
 
 // ToRfc2822String outputs a string in "Mon, 02 Jan 2006 15:04:05 -0700" layout.
 func (c *Carbon) ToRfc2822String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -672,9 +555,7 @@ func (c *Carbon) ToRfc2822String(timezone ...string) string {
 
 // ToRfc3339String outputs a string in "2006-01-02T15:04:05Z07:00" layout.
 func (c *Carbon) ToRfc3339String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -683,9 +564,7 @@ func (c *Carbon) ToRfc3339String(timezone ...string) string {
 
 // ToRfc3339MilliString outputs a string in "2006-01-02T15:04:05.999Z07:00" layout.
 func (c *Carbon) ToRfc3339MilliString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -694,9 +573,7 @@ func (c *Carbon) ToRfc3339MilliString(timezone ...string) string {
 
 // ToRfc3339MicroString outputs a string in "2006-01-02T15:04:05.999999Z07:00" layout.
 func (c *Carbon) ToRfc3339MicroString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -705,9 +582,7 @@ func (c *Carbon) ToRfc3339MicroString(timezone ...string) string {
 
 // ToRfc3339NanoString outputs a string in "2006-01-02T15:04:05.999999999Z07:00" layout.
 func (c *Carbon) ToRfc3339NanoString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -716,9 +591,7 @@ func (c *Carbon) ToRfc3339NanoString(timezone ...string) string {
 
 // ToRfc7231String outputs a string in "Mon, 02 Jan 2006 15:04:05 GMT" layout.
 func (c *Carbon) ToRfc7231String(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -727,9 +600,7 @@ func (c *Carbon) ToRfc7231String(timezone ...string) string {
 
 // ToFormattedDateString outputs a string in "Jan 2, 2006" layout.
 func (c *Carbon) ToFormattedDateString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -738,9 +609,7 @@ func (c *Carbon) ToFormattedDateString(timezone ...string) string {
 
 // ToFormattedDayDateString outputs a string in "Mon, Jan 2, 2006" layout.
 func (c *Carbon) ToFormattedDayDateString(timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -749,9 +618,7 @@ func (c *Carbon) ToFormattedDayDateString(timezone ...string) string {
 
 // Layout outputs a string by layout.
 func (c *Carbon) Layout(layout string, timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -770,9 +637,7 @@ func (c *Carbon) Layout(layout string, timezone ...string) string {
 
 // Format outputs a string by format.
 func (c *Carbon) Format(format string, timezone ...string) string {
-	if len(timezone) > 0 {
-		c.loc, c.Error = parseTimezone(timezone...)
-	}
+	c = c.inTimezone(timezone...)
 	if c.IsInvalid() {
 		return ""
 	}
@@ -782,6 +647,8 @@ func (c *Carbon) Format(format string, timezone ...string) string {
 			switch format[i] {
 			case 'D': // short week, such as Mon
 				buffer.WriteString(c.ToShortWeekString())
+			case 'l': // full week, such as Monday
+				buffer.WriteString(c.ToWeekString())
 			case 'F': // month, such as January
 				buffer.WriteString(c.ToMonthString())
 			case 'M': // short month, such as Jan
@@ -795,19 +662,23 @@ func (c *Carbon) Format(format string, timezone ...string) string {
 			case 'X': // timestamp with nanoseconds, such as 1596604455000000000
 				buffer.WriteString(strconv.FormatInt(c.TimestampNano(), 10))
 			case 'u':
-				buffer.WriteString(fmt.Sprintf("%03d", c.Millisecond()))
+				fmt.Fprintf(buffer, "%03d", c.Millisecond())
 			case 'v':
-				buffer.WriteString(fmt.Sprintf("%06d", c.Microsecond()))
+				fmt.Fprintf(buffer, "%06d", c.Microsecond())
 			case 'x':
-				buffer.WriteString(fmt.Sprintf("%09d", c.Nanosecond()))
+				fmt.Fprintf(buffer, "%09d", c.Nanosecond())
 			default: // common symbols
-				buffer.WriteString(c.StdTime().Format(layout))
+				var b [32]byte
+				buffer.Write(c.StdTime().AppendFormat(b[:0], layout))
 			}
 		} else {
 			switch format[i] {
 			case '\\': // raw output, no parse
-				buffer.WriteByte(format[i+1])
-				i++
+				// Ensure we don't go out of bounds
+				if i+1 < len(format) {
+					buffer.WriteByte(format[i+1])
+					i++
+				}
 				continue
 			case 'W': // week number of the year, ranging from 1-52
 				week := fmt.Sprintf("%d", c.WeekOfYear())
